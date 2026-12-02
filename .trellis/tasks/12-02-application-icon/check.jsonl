@@ -1,0 +1,4 @@
+{"file": ".agents/skills/trellis-finish-work/SKILL.md", "reason": "Finish work checklist"}
+{"file": ".agents/skills/trellis-check/SKILL.md", "reason": "Code quality check spec"}
+{"file": ".trellis/spec/backend/portable-storage.md", "reason": "Verify frozen resource path and data path separation"}
+{"file": ".trellis/spec/backend/application-icons.md", "reason": "Verify complete asset-to-GUI-to-build icon chain"}

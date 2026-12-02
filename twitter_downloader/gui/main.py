@@ -31,8 +31,9 @@ from .config import (
 )
 from .library_page import LibraryPage
 from .resources import (
+    app_icon,
+    configure_platform_identity,
     ensure_app_metadata,
-    icon_from_theme,
     navigation_icon,
     themed_stylesheet,
 )
@@ -125,7 +126,7 @@ class MainWindow(QtWidgets.QMainWindow):
             if isinstance(root, str) and root.strip()
         ]  # 用户授权的作品位置。
         self.setWindowTitle("Twitter / X · 本地作品库")
-        self.setWindowIcon(icon_from_theme("X"))
+        self.setWindowIcon(app_icon())
         self.setMinimumSize(700, 500)
         self._build_ui()
         self._load_initial_values()
@@ -144,9 +145,22 @@ class MainWindow(QtWidgets.QMainWindow):
         nav = QtWidgets.QVBoxLayout(self.navigation)
         nav.setContentsMargins(16, 28, 16, 18)
         nav.setSpacing(12)
-        self.brand = QtWidgets.QLabel("X  本地作品")
+        brand_row = QtWidgets.QWidget()
+        self._brand_layout = QtWidgets.QHBoxLayout(brand_row)  # 图标与标题共用品牌行。
+        self._brand_layout.setContentsMargins(0, 0, 0, 0)
+        self._brand_layout.setSpacing(8)
+        self._brand_layout.setAlignment(QtCore.Qt.AlignLeft)
+        self.brand_icon = QtWidgets.QLabel()  # 紧凑导航也始终保留的应用标识。
+        self.brand_icon.setObjectName("brandIcon")
+        self.brand_icon.setFixedSize(36, 36)
+        self.brand_icon.setAccessibleName("Twitter / X 下载器")
+        self.brand_icon.setToolTip("Twitter / X Downloader")
+        self._refresh_brand_icon()
+        self._brand_layout.addWidget(self.brand_icon)
+        self.brand = QtWidgets.QLabel("本地作品")
         self.brand.setObjectName("brand")
-        nav.addWidget(self.brand)
+        self._brand_layout.addWidget(self.brand)
+        nav.addWidget(brand_row)
         nav.addSpacing(22)
         self.nav_buttons: list[QtWidgets.QPushButton] = []  # 页面顺序对应的导航控件。
         self._nav_labels = (
@@ -676,13 +690,31 @@ class MainWindow(QtWidgets.QMainWindow):
             widget.setEnabled(not busy)
         self.download_button.setText("正在下载…" if busy else "开始下载")
 
+    def _refresh_brand_icon(self) -> None:
+        """按当前屏幕像素比渲染品牌图标，保持高分屏边缘清晰。"""
+        self.brand_icon.setPixmap(
+            app_icon().pixmap(QtCore.QSize(36, 36), self.devicePixelRatioF())
+        )
+
+    def event(self, event: QtCore.QEvent) -> bool:
+        """跨屏幕缩放变化后重新渲染图标，而不依赖窗口尺寸变化。"""
+        if (
+            event.type() == QtCore.QEvent.Type.DevicePixelRatioChange
+            and hasattr(self, "brand_icon")
+        ):
+            self._refresh_brand_icon()
+        return super().event(event)
+
     def resizeEvent(self, event: QtGui.QResizeEvent) -> None:
         """紧凑窗口收起导航文字，为推文留出阅读宽度。"""
         super().resizeEvent(event)
         if hasattr(self, "navigation"):
             compact = self.width() < 1080
             self.navigation.setFixedWidth(76 if compact else 184)
-            self.brand.setText("X" if compact else "X  本地作品")
+            self.brand.setVisible(not compact)
+            self._brand_layout.setAlignment(
+                QtCore.Qt.AlignCenter if compact else QtCore.Qt.AlignLeft
+            )
             self.nav_note.setVisible(not compact)
             for button, label in zip(self.nav_buttons, self._nav_labels):
                 button.setText("" if compact else label)
@@ -705,14 +737,15 @@ def run() -> int:
     """先准备可配置的便携数据目录，再启动日志和桌面窗口。"""
     from logging.handlers import MemoryHandler, RotatingFileHandler
 
-    app = QtWidgets.QApplication(sys.argv)
-    ensure_app_metadata(app)
-    app.setStyle("Fusion")
-    app.setStyleSheet(themed_stylesheet())
     business_logger = logging.getLogger("twitter_downloader")
     business_logger.setLevel(logging.INFO)
     startup_log = MemoryHandler(capacity=128)  # 迁移阶段先缓存日志，成功后写入新位置。
     business_logger.addHandler(startup_log)
+    configure_platform_identity()
+    app = QtWidgets.QApplication(sys.argv)
+    ensure_app_metadata(app)
+    app.setStyle("Fusion")
+    app.setStyleSheet(themed_stylesheet())
     try:
         # 在任何日志、数据库或缓存创建之前完成迁移，不能把空库误当作有效目标。
         prepare_storage()

@@ -1,5 +1,7 @@
 # Twitter / X Downloader
 
+<img src="twitter_downloader/gui/assets/app-icon.svg" width="72" height="72" alt="黑白 X 下载器应用图标">
+
 基于 `yt-dlp` 的 Twitter / X 推文下载器。支持下载文字、图片、视频和元数据，并按 `用户名/日期/推文 ID` 分类保存。
 
 ## 功能

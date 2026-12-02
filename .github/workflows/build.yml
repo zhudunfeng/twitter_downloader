@@ -53,15 +53,26 @@ jobs:
         shell: bash
         run: python -m compileall -q twitter_downloader gui_launcher.py
 
+      - name: Generate application icons
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen # 无桌面的构建机使用 Qt 离屏渲染 SVG。
+        run: python scripts/generate_icons.py
+
       - name: Build application
         shell: bash
         run: |
+          set -euo pipefail
+          # 资源源路径使用绝对路径，避免相对 ci-spec 目录解析。
+          ICON_ASSETS="$(python -c "from pathlib import Path; print(Path('twitter_downloader/gui/assets').resolve().as_posix())")"
           python -m PyInstaller \
             --noconfirm \
             --clean \
             --noconsole \
             --onedir \
             --name TwitterDownloader \
+            --icon "${ICON_ASSETS}/app-icon.ico" \
+            --add-data "${ICON_ASSETS}:twitter_downloader/gui/assets" \
             --paths . \
             --distpath dist \
             --workpath ci-work \

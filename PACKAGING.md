@@ -7,6 +7,27 @@ Windows 安装程序。除非命令中另有说明，所有命令都应在项目
 采用 `onedir` 模式是有意的。Qt、`yt-dlp` 及其运行时文件会保留在应用目录
 中，便于检查目标机器缺少的系统依赖。
 
+## 应用图标
+
+图标采用黑色圆角底、白色斜线 X 与小型下载标记。唯一可编辑源文件为
+`twitter_downloader/gui/assets/app-icon.svg`，不依赖系统字体或网络。
+修改 SVG 后，从项目根目录重新生成配套资源：
+
+```powershell
+D:\adunsoftware\python\python3.14.4\python.exe scripts/generate_icons.py
+if ($LASTEXITCODE -ne 0) { throw "Application icon generation failed" }
+```
+
+脚本使用已有 PySide6 和 Pillow 生成透明的 `app-icon.png`（512px）及
+`app-icon.ico`（16、20、24、32、40、48、64、128、256px 共九个尺寸）。
+三个资源应一同提交，避免界面与打包图标不一致。GitHub Actions 在构建前也会
+重新生成资源；离屏渲染无需打开桌面窗口。
+
+Qt 优先读取 SVG 保证高分屏清晰，PNG 作为备用。窗口、对话框、宽窄侧栏使用
+同一图标；Windows 任务栏与安装快捷方式统一使用稳定标识
+`TwitterDownloader.Desktop`。运行资源按模块位置定位，打包后位于
+`_internal/twitter_downloader/gui/assets`，不依赖启动时的工作目录，也不写入用户数据目录。
+
 ## 作品库与多媒体部署
 
 作品库继续使用 PySide6 Widgets，内嵌播放需要 `QtMultimedia`、`QtMultimediaWidgets`、对应 Qt 多媒体插件及它们的运行时 DLL。代码中的显式导入让 PyInstaller 的 PySide6 hooks 收集这些组件；发布时须保留完整 `onedir` 目录，不可只复制主 EXE。
@@ -128,6 +149,12 @@ Set-Location E:\pyprojects\twitter_downloader
 
 $Python = "D:\adunsoftware\python\python3.14.4\python.exe"
 $BuildRoot = Join-Path (Get-Location) ".build\windows"
+$IconAssets = Join-Path (Get-Location) "twitter_downloader\gui\assets" # 使用绝对资源路径，避免相对 spec 输出目录解析。
+
+& $Python scripts/generate_icons.py
+if ($LASTEXITCODE -ne 0) {
+    throw "Application icon generation failed"
+}
 
 New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
 $PreviousBuildPath = $env:PATH # 构建完成后恢复原有工具搜索路径。
@@ -141,6 +168,8 @@ try {
         --noconsole `
         --onedir `
         --name TwitterDownloader `
+        --icon (Join-Path $IconAssets "app-icon.ico") `
+        --add-data "$($IconAssets):twitter_downloader/gui/assets" `
         --paths . `
         --distpath (Join-Path $BuildRoot "dist") `
         --workpath (Join-Path $BuildRoot "work") `
@@ -165,6 +194,10 @@ finally {
 
 请保留整个应用目录。可执行文件依赖旁边的 DLL、Qt 平台插件、Python 扩展
 和其他数据文件，不能只复制 `.exe` 文件。
+
+`--icon` 把 ICO 嵌入 EXE，`--add-data` 把 SVG、PNG、ICO 收集为运行资源；
+两项都必须保留。仅指定 `--icon` 不能让界面读取到 SVG。资源源路径必须为绝对路径，
+因为 `--specpath` 将 spec 放到其他目录时，PyInstaller 会相对该目录解析数据源路径。
 
 构建时隔离 PATH 只影响该次依赖分析，不改变系统设置；恢复后仍按正常 PATH
 查找外部 `ffmpeg`。不能仅以“构建成功”判断 Qt 可用，还应实际启动冻结程序。
@@ -220,6 +253,10 @@ finally {
 `TwitterDownloader.exe` 及其全部依赖文件的目录。`SourceDir` 预处理变量
 用于指定上一步生成的 `.build\windows\dist` 应用目录。
 
+安装器编译时通过 `SetupIconFile` 使用源码中的 ICO；卸载列表和开始菜单、
+桌面快捷方式从应用 EXE 读取同源图标。安装器继续只收集 EXE 和 `_internal`，
+无需额外复制图标到安装根目录。生成安装器时需保留源码中的 ICO。
+
 查找 `ISCC.exe` 并构建安装程序：
 
 ```powershell
@@ -268,6 +305,10 @@ dist\installer\TwitterDownloader-Setup.exe
 5. 如果视频需要合并音视频流，目标机器的 `PATH` 中包含 `ffmpeg`。
 6. 使用测试 URL 下载后，能够在输出目录中得到预期的 `tweet.json`、
    `tweet.md`、JPEG 和 MP4 文件。
+7. 检查 EXE、安装器、卸载列表、快捷方式和运行中的任务栏图标均为黑白 X；
+   从其他工作目录启动仍显示图标，宽窄侧栏及 100%/150%/200% 缩放下无模糊或裁切。
+   `_internal/twitter_downloader/gui/assets` 包含三个图标文件。离屏启动检查不能证明
+   Explorer 或任务栏的实际显示；旧的固定快捷方式可能需要取消固定后重新固定。
 
 ## 8. 常见问题
 

@@ -1,41 +1,65 @@
 from __future__ import annotations
 
+import ctypes
+import logging
+import sys
+from functools import lru_cache
+from pathlib import Path
+
 from PySide6 import QtCore, QtGui, QtWidgets
 
-_APP_NAME = "TwitterDownloader"
+logger = logging.getLogger(__name__)
+_APP_NAME = "TwitterDownloader"  # 跨入口统一的应用和组织名称。
+WINDOWS_APP_ID = "TwitterDownloader.Desktop"  # 与安装器快捷方式一致的稳定任务栏标识。
+_ASSET_DIR = Path(__file__).resolve().parent / "assets"  # 源码和冻结包共用的只读资源位置。
 
 
-def ensure_app_metadata(app: QtWidgets.QApplication) -> None:
-    """设置跨入口一致的应用名称和高分屏行为。"""
-    if QtCore.QSysInfo.productType() == "windows":
+@lru_cache(maxsize=1)
+def configure_platform_identity() -> None:
+    """在创建 Qt 应用前设置一次 Windows 任务栏标识和高分屏策略。"""
+    if sys.platform == "win32":
+        try:
+            # 显式声明 Windows ABI，避免标识被截断或按错误类型传递。
+            set_app_id = ctypes.WinDLL("shell32").SetCurrentProcessExplicitAppUserModelID
+            set_app_id.argtypes = [ctypes.c_wchar_p]
+            set_app_id.restype = ctypes.c_long
+            result = set_app_id(WINDOWS_APP_ID)
+            if result < 0:
+                logger.warning("Windows 任务栏标识设置失败：HRESULT=%s", result)
+            else:
+                logger.info("Windows 任务栏标识已设置：%s", WINDOWS_APP_ID)
+        except (AttributeError, OSError) as exc:
+            logger.warning("Windows 任务栏标识不可用：%s", exc)
         try:
             QtWidgets.QApplication.setHighDpiScaleFactorRoundingPolicy(
                 QtCore.Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
             )
         except AttributeError:  # pragma: no cover - older PySide6 versions
             pass
+
+
+def ensure_app_metadata(app: QtWidgets.QApplication) -> None:
+    """设置跨入口一致的名称和全局图标，让新窗口与对话框继承品牌。"""
     app.setApplicationName(_APP_NAME)
     app.setOrganizationName(_APP_NAME)
+    app.setWindowIcon(app_icon())
 
 
-def icon_from_theme(name: str) -> QtGui.QIcon:
-    """生成无需网络或外部资源的本地应用图标。"""
-    pixmap = QtGui.QPixmap(64, 64)
-    pixmap.fill(QtCore.Qt.transparent)
-    painter = QtGui.QPainter(pixmap)
-    painter.setRenderHint(QtGui.QPainter.Antialiasing)
-    background = QtGui.QColor("#1f2937")
-    foreground = QtGui.QColor("#e5e7eb")
-    painter.setBrush(background)
-    painter.setPen(QtCore.Qt.NoPen)
-    painter.drawRoundedRect(0, 0, 64, 64, 12, 12)
-    painter.setPen(foreground)
-    font = QtGui.QFont("Segoe UI", 22, QtGui.QFont.Bold)
-    painter.setFont(font)
-    text = (name or "D")[:1].upper() or "D"
-    painter.drawText(pixmap.rect(), QtCore.Qt.AlignCenter, text)
-    painter.end()
-    return QtGui.QIcon(pixmap)
+@lru_cache(maxsize=1)
+def app_icon() -> QtGui.QIcon:
+    """优先加载可缩放 SVG，缺失或无法渲染时退回同源 PNG。"""
+    # 从模块定位资源，不受当前目录或用户选择的数据目录影响。
+    for filename in ("app-icon.svg", "app-icon.png"):
+        source = _ASSET_DIR / filename
+        if not source.is_file():
+            continue
+        icon = QtGui.QIcon(str(source))
+        if not icon.pixmap(32, 32).isNull():
+            logger.info("应用图标已加载：%s", source)
+            return icon
+        logger.warning("应用图标无法渲染，尝试备用资源：%s", source)
+    logger.error("应用图标资源缺失或无效，请检查构建资源目录：%s", _ASSET_DIR)
+    return QtGui.QIcon()
 
 
 def navigation_icon(name: str) -> QtGui.QIcon:
@@ -181,7 +205,8 @@ def themed_stylesheet() -> str:
         background: #17212b; border: 1px solid #2c3a47; selection-background-color: #17679a;
     }
     QFrame#navigation { background: #0d1117; border-right: 1px solid #29313b; }
-    QLabel#brand { font-size: 21px; font-weight: 700; padding: 0 5px; }
+    QLabel#brand { font-size: 21px; font-weight: 700; padding: 0; }
+    QLabel#brandIcon { background: transparent; padding: 0; }
     QPushButton#navItem { background: transparent; color: #c8d0db; text-align: left; padding: 13px 10px; border-radius: 22px; font-size: 16px; }
     QPushButton#navItem:hover { background: #19212b; }
     QPushButton#navItem:checked { color: #eff5fc; background: #172b3e; font-weight: 700; }
