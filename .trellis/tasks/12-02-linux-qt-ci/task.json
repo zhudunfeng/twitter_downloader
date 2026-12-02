@@ -1,0 +1,30 @@
+{
+  "id": "linux-qt-ci",
+  "name": "linux-qt-ci",
+  "title": "Fix Linux CI Qt system libraries for icon generation",
+  "description": "Fix missing libEGL.so.1 on GitHub Actions Ubuntu runners by provisioning Qt native libraries and adding a headless Qt preflight.",
+  "status": "completed",
+  "dev_type": "backend",
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "zdf",
+  "assignee": "zdf",
+  "createdAt": "2026-12-02",
+  "completedAt": "2026-12-02",
+  "branch": null,
+  "base_branch": "ui-v1",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    ".github/workflows/build.yml",
+    "PACKAGING.md",
+    ".trellis/spec/backend/application-icons.md"
+  ],
+  "notes": "Implemented Linux Qt native runtime provisioning including measured PulseAudio dependency, plus both-platform offscreen preflight. Trellis review, workflow syntax, Windows preflight and 14 maintained tests passed. Supplementary WSL1 import/render checks passed with a temporary QtCore ABI-note compatibility copy; unmodified GitHub runner not rerun. All task-specific temporary verification files/environments and matching newly downloaded wheel cache entries removed. Awaiting user review/commit before archive; see check-results.md.",
+  "meta": {}
+}

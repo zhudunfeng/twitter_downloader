@@ -28,6 +28,20 @@ Qt 优先读取 SVG 保证高分屏清晰，PNG 作为备用。窗口、对话�
 `TwitterDownloader.Desktop`。运行资源按模块位置定位，打包后位于
 `_internal/twitter_downloader/gui/assets`，不依赖启动时的工作目录，也不写入用户数据目录。
 
+## Ubuntu CI 的 Qt 原生依赖
+
+GitHub Actions 的 Linux 构建在安装 Python 依赖前，使用 `apt-get` 安装
+`libegl1`、`libgl1`、`libopengl0`、`libxkbcommon0`、`libdbus-1-3` 和 `libpulse0`
+运行库。其中 `libegl1` 提供 `libEGL.so.1`，用于解决 PySide6 导入时的缺库错误。
+`QT_QPA_PLATFORM=offscreen` 只选择离屏显示平台，不能替代 Qt 所链接的原生共享库；
+生成 SVG 图标和 PyInstaller 分析同样需要这些库，无需为此安装开发包或启动 Xvfb。
+`libpulse0` 提供多媒体模块直接依赖的 `libpulse.so.0`，并由 apt 安装其传递依赖。
+
+安装 Python 依赖后，Linux 和 Windows 构建均先验证 QtCore、QtGui、QtSvg、
+QtWidgets、QtMultimedia、QtMultimediaWidgets 导入，并创建离屏 `QApplication`。
+检查输出 Qt 版本和实际平台，任何导入或初始化失败都会中止构建，再进行图标生成与打包。
+这一检查覆盖构建所需的 Qt 运行时，不证明目标系统的实际视频解码或播放能力。
+
 ## 作品库与多媒体部署
 
 作品库继续使用 PySide6 Widgets，内嵌播放需要 `QtMultimedia`、`QtMultimediaWidgets`、对应 Qt 多媒体插件及它们的运行时 DLL。代码中的显式导入让 PyInstaller 的 PySide6 hooks 收集这些组件；发布时须保留完整 `onedir` 目录，不可只复制主 EXE。
