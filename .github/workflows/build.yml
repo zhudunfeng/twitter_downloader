@@ -25,6 +25,8 @@ jobs:
 
     env:
       PIP_INDEX_URL: https://mirrors.aliyun.com/pypi/simple/
+      PYTHONUTF8: "1" # 全部 Python 构建阶段启用 UTF-8 模式，子进程继承此设置。
+      PYTHONIOENCODING: "utf-8" # 固定管道与重定向标准流编码，保留中文日志和错误信息。
 
     steps:
       - name: Check out source

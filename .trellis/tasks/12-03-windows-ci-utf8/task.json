@@ -1,0 +1,30 @@
+{
+  "id": "windows-ci-utf8",
+  "name": "windows-ci-utf8",
+  "title": "Fix Windows CI Python UTF-8 output",
+  "description": "Fix Windows Actions cp1252 UnicodeEncodeError with job-wide Python UTF-8 settings and verify Chinese Qt and generator logs.",
+  "status": "completed",
+  "dev_type": "backend",
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "zdf",
+  "assignee": "zdf",
+  "createdAt": "2026-12-03",
+  "completedAt": "2026-12-03",
+  "branch": null,
+  "base_branch": "ui-v1",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    ".github/workflows/build.yml",
+    "PACKAGING.md",
+    ".trellis/spec/backend/application-icons.md"
+  ],
+  "notes": "Added job-wide quoted PYTHONUTF8 and PYTHONIOENCODING with Chinese explanations. Reproduced cp1252 failure and verified exact Qt preflight UTF-8 success on Windows Python 3.10.11 and 3.14.4; real generator/log/asset checks passed on 3.14.4. Trellis review, YAML/Bash/inline Python checks passed. Task-specific temporary scripts, downloaded official runtime/archive and generated files removed. No remote CI rerun or commit; await user commit before task archive. See check-results.md.",
+  "meta": {}
+}

@@ -42,6 +42,17 @@ QtWidgets、QtMultimedia、QtMultimediaWidgets 导入，并创建离屏 `QApplic
 检查输出 Qt 版本和实际平台，任何导入或初始化失败都会中止构建，再进行图标生成与打包。
 这一检查覆盖构建所需的 Qt 运行时，不证明目标系统的实际视频解码或播放能力。
 
+## CI 的 Python 中文输出编码
+
+构建 job 统一设置 `PYTHONUTF8="1"` 和 `PYTHONIOENCODING="utf-8"`。
+前者启用 Python UTF-8 模式，后者明确指定标准输入、输出和错误流的编码。
+两项设置覆盖 Linux、Windows 上所有 Python 构建阶段及继承环境的子进程，
+包括依赖安装、Qt 预检、图标生成和 PyInstaller。
+
+Windows 构建日志经过管道或重定向时，标准流可能采用 cp1252，无法编码中文。
+因此需要在 Python 进程启动前设置上述变量；只修改 shell 代码页不能保证重定向
+标准流使用 UTF-8。Qt 预检和图标生成继续保留中文诊断，编码或业务失败正常中止构建。
+
 ## 作品库与多媒体部署
 
 作品库继续使用 PySide6 Widgets，内嵌播放需要 `QtMultimedia`、`QtMultimediaWidgets`、对应 Qt 多媒体插件及它们的运行时 DLL。代码中的显式导入让 PyInstaller 的 PySide6 hooks 收集这些组件；发布时须保留完整 `onedir` 目录，不可只复制主 EXE。
